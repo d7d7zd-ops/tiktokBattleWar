@@ -28,7 +28,7 @@ export class Fx {
   }
   burst(x, y, z, c, n = 12, sp = 3, size = 0.22, life = 0.6, grav = 3) { const cs = Array.isArray(c) ? c : [c]; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, u = Math.random() * 1.6 - 0.5, s = sp * (0.4 + Math.random() * 0.8); this.p(x, y, z, Math.cos(a) * s, u * s, Math.sin(a) * s, cs[i % cs.length], size * (0.6 + Math.random() * 0.8), life * (0.6 + Math.random() * 0.7), grav); } }
   rise(x, z, r, c, n = 14, h = 2.4, size = 0.2) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * r; this.p(x + Math.cos(a) * q, 0.1, z + Math.sin(a) * q, 0, h * (0.5 + Math.random()), 0, c, size, 0.7 + Math.random() * 0.7); } }
-  // mode: 0 冲击环 1 法阵 2 刀光 3 预警圈 4 爆心
+  // mode: 0 冲击环 1 法阵 2 刀光 3 预警圈 4 爆心 5 地裂
   quad(mode, x, z, r, c, dur, y = 0.12, rot = 0) { const m = this.quads.find(q => !q.visible); if (!m) return; m.visible = true; m.position.set(x, y, z); m.rotation.y = rot; m.scale.setScalar(r); m.material.uniforms.c.value.set(c); m.material.uniforms.mode.value = mode; this.live.push({ m, t: 0, dur }); }
   beam(x, z, r, h, c, dur) { const m = this.beams.find(q => !q.visible); if (!m) return; m.visible = true; m.position.set(x, 0, z); m.scale.set(r, h, r); m.material.uniforms.c.value.set(c); this.live.push({ m, t: 0, dur }); }
   meteor(x, z) { const m = this.met.clone(); this.g.add(m); this.quad(3, x, z, 3.4, '#c36bff', 1.05); this.quad(1, x, z, 3.6, '#a05bff', 1.4); let t = 0; this.timers.push(dt => { t += dt; const k = 1 - Math.min(1, t); m.position.set(x - k * 7, 0.4 + k * 17, z - k * 6); m.rotation.set(t * 5, t * 4, 0); for (let i = 0; i < 3; i++) this.p(m.position.x + Math.random() - 0.5, m.position.y + Math.random() - 0.5, m.position.z + Math.random() - 0.5, -2, 3, -1.5, i ? '#a04bff' : '#ffa45a', 0.9, 0.6); if (t >= 1) { m.removeFromParent(); return true; } }); }
@@ -53,7 +53,8 @@ float poly(vec2 p, float n, float r, float o){ float a = atan(p.y, p.x) + o, s =
 void main(){ float d = length(v), a = 0.; float ang = atan(v.y, v.x);
   if (mode < .5) { float r = 1. - pow(1. - k, 3.); a = smoothstep(.16, 0., abs(d - r * .92)) * (1. - k) + smoothstep(r, 0., d) * .25 * (1. - k) * (1. - k); }
   else if (mode < 1.5) { float w = .022; float t = uT * .8; a = smoothstep(w, 0., abs(d - .95)) + smoothstep(w, 0., abs(d - .8)) + smoothstep(w, 0., poly(v * mat2(cos(t), -sin(t), sin(t), cos(t)), 3., .4, 0.)) * step(d, .8) + smoothstep(w, 0., poly(v * mat2(cos(t), -sin(t), sin(t), cos(t)), 3., .4, 3.1416)) * step(d, .8); a += step(.8, d) * step(d, .95) * step(.55, fract(ang * 5.73 - t)) * .4 + smoothstep(1., .2, d) * .12; a *= smoothstep(0., .15, k) * (1. - smoothstep(.75, 1., k)); }
-  else if (mode < 2.5) { float s = smoothstep(.42, .0, abs(d - .68)) * smoothstep(1., .9, d); float h = ang + 2.4 - k * 4.8; a = s * smoothstep(1.7, 0., abs(h)) * (1. - k) * 1.6; }
+  else if (mode < 2.5) { float hd = -1.5 + min(1., k * 1.9) * 3.; float tr = (hd - ang) / 2.4; float w = .30 * (1. - tr) + .02; a = step(0., tr) * step(tr, 1.) * smoothstep(w, 0., .94 - d) * smoothstep(.97, .92, d) * pow(1. - tr, 1.4) * smoothstep(1., .55, k) * 2.4; }
   else if (mode < 3.5) { a = smoothstep(.05, 0., abs(d - .96)) + step(d, .96) * (.16 + .30 * step(d, k * .96)); a *= .8 + .2 * sin(k * 40.); }
+  else if (mode > 4.5) { float cr = abs(sin(ang * 3.5 + sin(d * 9.) * .7)) ; a = smoothstep(.13 * (1.1 - d), 0., cr) * smoothstep(1., .3, d) * 1.5 + exp(-d * d * 9.) * .5; a *= pow(1. - k, 1.6); } // 地裂余烬
   else { a = exp(-d * d * 6.) * (1. - k) * 2.; a += smoothstep(.9, .0, d) * step(.75, fract(ang * 2.8 + .3)) * (1. - k) * .5; }
   if (d > 1.) a = 0.; gl_FragColor = vec4(c * a * 1.7, 1.); }`;

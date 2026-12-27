@@ -26,7 +26,7 @@ function groundTextures() {
   c.lineCap = 'round';
   for (const [w, col] of [[4.6, 'rgba(52,58,66,.35)'], [4.0, 'rgba(92,80,86,.65)'], [3.5, '#5d5468']]) for (const g of GATES) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(0, 0); for (let t = 0; t <= g.len; t += 1.2) { const o = Math.sin(t * 1.7 + g.id) * 0.16; c.lineTo(g.dx * t + g.dz * o, g.dz * t + g.dx * o); } c.stroke(); }
   // 单块石砖：底色 + 受光边 + 背光边 + 裂纹
-  const pal = ['#a69ab4', '#9489a6', '#b4a8bb', '#8a80a0', '#a89cae', '#bdb0b8', '#7f789a'];
+  const pal = ['#8f84a6', '#7d7396', '#9b8fa8', '#736a90', '#8f8499', '#a3959f', '#69628a'];
   const stone = (pts, tint) => {
     const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length, q = pts.map(p => [p[0] + (cx - p[0]) * 0.09 + R(-0.035, 0.035), p[1] + (cz - p[1]) * 0.09 + R(-0.035, 0.035)]);
     const tr = (g, k = 1, ox = 0, oz = 0) => { g.beginPath(); q.forEach((p, i) => { const n = q[(i + 1) % q.length], mx = (p[0] + n[0]) / 2, mz = (p[1] + n[1]) / 2, X = v => cx + (v - cx) * k + ox, Z = v => cz + (v - cz) * k + oz; i ? g.quadraticCurveTo(X(p[0]), Z(p[1]), X(mx), Z(mz)) : g.moveTo(X((q.at(-1)[0] + p[0]) / 2), Z((q.at(-1)[1] + p[1]) / 2)); if (!i) g.quadraticCurveTo(X(p[0]), Z(p[1]), X(mx), Z(mz)); }); g.closePath(); };
@@ -41,7 +41,7 @@ function groundTextures() {
   for (const g of GATES) for (let t = 7.2; t < g.len + 0.6; t += 0.86) { const n = 3 + (R() < 0.35 ? 1 : 0), off = R(-0.25, 0.25), W = 3.1; for (let i = 0; i < n; i++) { if (R() < 0.05) continue; const a = -W / 2 + i / n * W + off, d = a + W / n; const P = (u, v) => [g.dx * u - g.dz * v, g.dz * u + g.dx * v]; stone([P(t, a), P(t, d), P(t + 0.84, d), P(t + 0.84, a)]); } }
   // 圆形广场：同心环砖
   blob(c, 0, 0, 9.2, 'rgba(60,48,84,.75)'); c.fillStyle = '#5a5170'; c.beginPath(); c.arc(0, 0, 7.5, 0, 7); c.fill();
-  let ring = 0; for (const [r0, r1, n, p2] of [[2.6, 3.5, 18], [3.5, 4.35, 24], [4.35, 4.95, 40, 1], [4.95, 5.85, 32], [5.85, 6.7, 36], [6.7, 7.35, 56, 1]]) { ring++; for (let i = 0; i < n; i++) { const a = (i + (ring % 2) * 0.5) / n * PI * 2, a2 = a + PI * 2 / n; const P = (r, q) => [Math.sin(q) * r, Math.cos(q) * r]; stone([P(r0, a), P(r1, a), P(r1, (a + a2) / 2), P(r1, a2), P(r0, a2), P(r0, (a + a2) / 2)].filter((_, k) => k !== 5), p2 ? (i % 2 ? '#d7b676' : '#6a5f92') : undefined); } }
+  let ring = 0; for (const [r0, r1, n, p2] of [[2.6, 3.5, 18], [3.5, 4.35, 24], [4.35, 4.95, 40, 1], [4.95, 5.85, 32], [5.85, 6.7, 36], [6.7, 7.35, 56, 1]]) { ring++; for (let i = 0; i < n; i++) { const a = (i + (ring % 2) * 0.5) / n * PI * 2, a2 = a + PI * 2 / n; const P = (r, q) => [Math.sin(q) * r, Math.cos(q) * r]; stone([P(r0, a), P(r1, a), P(r1, (a + a2) / 2), P(r1, a2), P(r0, a2), P(r0, (a + a2) / 2)].filter((_, k) => k !== 5), p2 ? (i % 2 ? '#c49a55' : '#574c82') : undefined); } }
   // 发光符文
   const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ'; e.textAlign = 'center'; e.textBaseline = 'middle';
   e.strokeStyle = '#ffcf7a'; e.shadowColor = '#ffb44a'; e.shadowBlur = 14;
@@ -64,9 +64,9 @@ export function makeWorld(scene) {
     fragmentShader: `varying vec2 v; uniform float uT, uA, uDark; ${NOISE}
     void main(){ vec2 p = (v - .5) * vec2(uA, 1.) * 3.2; float d = length((v - vec2(.22, .86)) * vec2(uA, 1.));
       vec2 q = vec2(fbm(p * 1.1 + uT * .012), fbm(p * 1.1 + vec2(5.2, 1.3) - uT * .009)); float f = fbm(p * 1.25 + q * 1.7 + vec2(uT * .02, 0.)); float f2 = fbm(p * 2.6 + q * 2.4 - vec2(uT * .03, uT * .01));
-      vec3 deep = vec3(.030, .040, .135), mid = vec3(.135, .095, .33), rose = vec3(.62, .25, .36), gold = vec3(1.0, .66, .36);
+      vec3 deep = vec3(.014, .022, .095), mid = vec3(.080, .062, .25), rose = vec3(.52, .17, .30), gold = vec3(1.0, .66, .36);
       vec3 c = mix(deep, mid, smoothstep(.25, .62, f)); float lit = smoothstep(.45, .8, f * .7 + f2 * .42); float w = exp(-d * 1.35);
-      c = mix(c, mix(vec3(.24, .22, .55), rose, clamp(w * 1.7, 0., 1.)), lit * .62); c += gold * w * w * (.2 + lit * .6);
+      c = mix(c, mix(vec3(.15, .15, .44), rose, clamp(w * 1.7, 0., 1.)), lit * .62); c += gold * w * w * (.2 + lit * .6);
       float st = pow(h2(floor(v * vec2(uA, 1.) * 420.)), 420.); c += st * (1. - lit) * .9 * (.6 + .4 * sin(uT * 2. + v.x * 90.));
       c = mix(c, c * vec3(.75, .32, .48) + vec3(.05, .0, .025), uDark); gl_FragColor = vec4(c, 1.); }` }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
@@ -96,6 +96,11 @@ export function makeWorld(scene) {
     else { q.add(cyl(0.36, 0.36, 1.2, 10), ST, { p: [1.1, 0.34, 0.5], r: [PI / 2, 0, 0.9], c2: ST2, flat: true }); q.add(rock(0.35, 1), ST2, { p: [0.8, 0.15, -0.6], flat: true }); }
   });
   for (const [x, z, h, b] of [[-5.9, -6.9, 3], [5.9, -6.9, 3], [-6.1, 6.9, 1.9, 1], [6.1, 6.9, 2.4], [-3.6, -13.2, 2.4, 1], [3.6, -13.2, 2.8], [-9.6, -3.8, 2.2], [9.6, -3.8, 1.5, 1], [-3.8, 12.6, 2.2], [3.8, 12.6, 1.4, 1]]) column(x, z, h, b);
+  // 战旗：沿四条路悬挂，随风摆动
+  for (const g of GATES) for (const s of [-1, 1]) { const t = g.len > 14 ? 10.9 : 8.9, x = g.dx * t - g.dz * 2.75 * s, z = g.dz * t + g.dx * 2.75 * s, c = ['#3f6fe0', '#d8506c', '#8a4be0', '#2f9a72'][g.id];
+    k.at([x, 0, z], 0, 1, q => { q.add(cyl(0.055, 0.075, 4.1, 8), '#6b4a3a', { p: [0, 2.05, 0] }); q.add(cone(0.12, 0.42, 6), GOLD, { p: [0, 4.3, 0], m: 1 }); q.add(cyl(0.04, 0.04, 1.35, 6), GOLD, { p: [0.55, 3.8, 0], r: [0, 0, PI / 2], m: 1 });
+      const cloth = (w, h, col2, c2, dz, o) => q.add(new THREE.BoxGeometry(w, h, 0.03, 6, 10, 1), col2, { p: [0.62, 3.78 - h / 2, dz], c2, w: (v, t2) => t2 * 0.9, crease: 1.3, warp: v => { const dn = Math.max(0, (3.78 - v.y) / h); if (dn > 0.86) v.y += Math.abs(v.x - 0.62) / w * 0.75; }, ...o });
+      cloth(1.0, 2.0, c, '#1f1546', 0); cloth(0.82, 1.78, c, c, 0.03, { ao: 1 }); q.add(tor(0.2, 0.035, 20), '#ffe3a0', { p: [0.62, 3.1, 0.075], m: 0.6, w: 0.25 }); q.add(oct(0.11), '#ffe3a0', { p: [0.62, 3.1, 0.08], s: [0.8, 1.6, 0.4], e: 0.8, flat: true, w: 0.25 }); }); }
   // 断墙与哥特拱窗
   const wall = (x, z, ry, s = 1) => k.at([x, 0, z], ry, s, q => {
     for (const d of [-1, 1]) q.add(box(0.55, 3.4, 0.7), ST, { p: [d * 1.35, 1.7, 0], c2: ST2 });
@@ -148,7 +153,7 @@ export function makeWorld(scene) {
   // ---- 远处漂浮小岛 ----
   const fk = [];
   for (const [x, y, z, s] of [[-25, -10, -22, 1.5], [24, -13, -26, 1.9], [-23, -16, 14, 1.4], [24, -12, 16, 1.2], [-15, -14, 34, 1], [13, -17, 38, 1.4], [2, -14, -42, 2]]) {
-    const q = new Kit(); q.add(rock(2.4, 2, x), '#7a6788', { s: [1, 1.5, 1], p: [0, -2.6, 0], c2: '#2a2358', flat: true, warp: v => { if (v.y > -0.6) v.y = -0.6; const t = Math.max(0, -v.y / 6); v.x *= 1.15 - t * 0.7; v.z *= 1.15 - t * 0.7; } }); q.add(cyl(2.55, 2.2, 0.5, 11), '#6fae62', { p: [0, -0.55, 0], c2: '#2f6a60', flat: true });
+    const q = new Kit(); q.add(rock(2.4, 2, x), '#7a6788', { s: [1, 1.5, 1], p: [0, -2.6, 0], c2: '#2a2358', flat: true, warp: v => { if (v.y > -0.6) v.y = -0.6; const t = Math.max(0, -v.y / 6); v.x *= 1.15 - t * 0.7; v.z *= 1.15 - t * 0.7; } }); q.add(cyl(2.55, 2.2, 0.5, 11), '#3f7d62', { p: [0, -0.55, 0], c2: '#234a58', flat: true });
     q.add(cyl(0.12, 0.2, 1.3, 6), '#7a5560', { p: [0.6, 0.3, 0] }); for (const [a, b, c, r] of [[0.6, 1.4, 0, 0.9], [1.1, 1.1, 0.4, 0.6], [0.1, 1.15, 0.3, 0.65]]) q.add(rock(r, 1, a), x > 0 ? '#ffc862' : '#ff9fc4', { p: [a, b, c], c2: '#8a3f6c', crease: 2 }); q.add(cyl(0.22, 0.26, 1.6, 8), ST, { p: [-1.1, 0.4, 0.4], c2: ST2, flat: true });
     const m = new THREE.Mesh(q.build(), surfMat({ rim: 0.7, rimColor: '#e0a0ff' })); m.position.set(x, y, z); m.scale.setScalar(s); world.add(m); fk.push([m, y, x]);
   }
@@ -156,5 +161,8 @@ export function makeWorld(scene) {
   const fogM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: TIME }, vertexShader: 'varying vec2 v; varying float s; void main(){ v = uv; s = instanceMatrix[3].x; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 v; varying float s; uniform float uT; ${NOISE} void main(){ float d = length(v - .5) * 2.; float f = fbm(v * 3.2 + s + uT * .04); float a = smoothstep(1., .25, d + (f - .5) * .9) * .55; gl_FragColor = vec4(mix(vec3(.30, .24, .55), vec3(.95, .62, .62), f * f * 1.6), a); }` });
   const fog = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), fogM, 26); for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2, r = islandR(a) + R(2, 9), s = R(12, 20); M.compose(new THREE.Vector3(Math.sin(a) * r, R(-15, -7), Math.cos(a) * r), Q.setFromEuler(new THREE.Euler(-PI / 2, 0, 0)), new THREE.Vector3(s, s * 0.7, 1)); fog.setMatrixAt(i, M); } fog.frustumCulled = false; world.add(fog);
 
-  return { sky, ground, portals, lamps, update(t, dark) { sky.material.uniforms.uDark.value = dark; gm.emissiveIntensity = 1.0 + Math.sin(t * 1.4) * 0.35; for (const [m, y, x] of fk) { m.position.y = y + Math.sin(t * 0.4 + x) * 0.5; m.rotation.y = t * 0.02 + x; } } };
+  // 环绕女神的符文水晶
+  const ck = new Kit(); ck.add(oct(0.2), '#8fe4ff', { s: [0.75, 1.9, 0.75], e: 1.4, flat: true }); const cr = new THREE.InstancedMesh(ck.build(), surfMat(), 8); cr.frustumCulled = false; world.add(cr);
+  const orbit = t => { for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 + t * 0.25; M.compose(new THREE.Vector3(Math.sin(a) * 3.15, 2.1 + Math.sin(t * 1.3 + i * 1.7) * 0.28, Math.cos(a) * 3.15), Q.setFromAxisAngle(UP, t + i), new THREE.Vector3(1, 1, 1)); cr.setMatrixAt(i, M); } cr.instanceMatrix.needsUpdate = true; };
+  return { sky, ground, portals, lamps, update(t, dark) { orbit(t); sky.material.uniforms.uDark.value = dark; gm.emissiveIntensity = 1.0 + Math.sin(t * 1.4) * 0.35; for (const [m, y, x] of fk) { m.position.y = y + Math.sin(t * 0.4 + x) * 0.5; m.rotation.y = t * 0.02 + x; } } };
 }

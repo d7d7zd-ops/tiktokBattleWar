@@ -85,21 +85,22 @@ export class Sim {
     const e = ENEMIES[type], g = GATES[lane];
     const hp = e.hp * this.hpMul * (type === 'boss' ? (0.35 + this.heroes.size * 0.075) * (this.wave > 6 ? 1.5 : 1) : 1);
     const o = { id: UID++, type, lane, x: x ?? g.x - g.dz * rnd(-1.4, 1.4), z: z ?? g.z + g.dx * rnd(-1.4, 1.4), face: Math.atan2(-g.dx, -g.dz), hp, max: hp, cd: 1, wake: type === 'boss' ? 2.2 : 1.1,
-      stun: 0, slow: 0, mark: 0, broken: 0, dead: false, summon: 5, doomAt: [0.7, 0.35], slam: 5, moving: false, off: rnd(-1.6, 1.6), small };
+      stun: 0, slow: 0, mark: 0, broken: 0, dead: false, summon: 5, kx: 0, kz: 0, out: x !== undefined, doomAt: [0.7, 0.35], slam: 5, moving: false, off: rnd(-1.6, 1.6), small };
     this.enemies.push(o); this.emit('spawn', { e: o });
     if (type === 'boss') this.emit('boss', { e: o });
     return o;
   }
 
   // ---------- 伤害 ----------
+  // o.kb 击退力度，o.from 击退来源点（默认攻击者位置）
   hitEnemy(e, amt, type, src, o = {}) {
-    if (e.dead) return 0;
+    if (e.dead || !e.out) return 0;
     const c = ENEMIES[e.type]; let m = c.resist[type] ?? 1;
     if (m === 0) { this.emit('dmg', { x: e.x, z: e.z, text: '免疫', kind: 'immune' }); return 0; }
     if (c.armor && e.broken <= 0 && type !== 'holy') m *= 1 - c.armor;
     if (e.type === 'minion' && type !== 'magic') { // 骸群共鸣：成群的仆从互相庇护，只有魔法能击穿
       let n = 0; for (const q of this.enemies) if (q !== e && q.type === 'minion' && !q.dead && d2(q, e) < 3) n++;
-      if (n >= 2) m *= 0.2;
+      if (n >= 2) m *= 0.14;
     }
     if (e.stun > 0) m *= 1.3;
     let crit = false;
@@ -107,12 +108,14 @@ export class Sim {
     if (this.alliance) m *= 1.15;
     amt = Math.min(e.hp, amt * m); e.hp -= amt;
     if (src) { src.dealt += amt; src.score += amt * 0.1; if (!o.ult) src.ult = Math.min(1, src.ult + 0.004); }
-    this.emit('dmg', { x: e.x, z: e.z, id: e.id, text: Math.max(1, Math.round(amt)), kind: crit ? 'crit' : type, big: e.type === 'boss' });
+    this.emit('dmg', { x: e.x, z: e.z, id: e.id, n: amt, kind: crit ? 'crit' : type, big: e.type === 'boss' });
+    const f = o.from || src, kb = (o.kb ?? (crit ? 4 : type === 'phys' ? 3 : 1)) * (c.boss ? 0 : c.armor && e.broken <= 0 ? 0.4 : 1);
+    if (f && kb) { const dx = e.x - f.x, dz = e.z - f.z, d = Math.hypot(dx, dz) || 1; e.kx += dx / d * kb; e.kz += dz / d * kb; }
     if (type === 'phys') e.broken = 5;       // 骑士近战 → 破甲
     if (type === 'magic') e.mark = 5;        // 法师 → 奥术印记
     if (e.hp <= 0.01) {
       e.dead = true; this.kills++; if (src) { src.kills++; src.score += c.score; }
-      this.emit('die', { e, by: src });
+      this.emit('die', { e, by: src, kx: e.kx, kz: e.kz, ult: !!o.ult });
       if (c.boss && this.doom) this.endDoom(true, true);
     }
     return amt;
@@ -137,7 +140,7 @@ export class Sim {
     a.hp += amt; if (src) { src.healed += amt; src.score += amt * 0.16; src.ult = Math.min(1, src.ult + 0.004); }
     this.emit('heal', { x: a.x, z: a.z, id: a.id, g: a.isGoddess, amt: Math.round(amt) });
   }
-  area(x, z, r, amt, type, src, o) { for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - x, e.z - z) < r + (e.type === 'boss' ? 1 : 0.3)) this.hitEnemy(e, amt, type, src, o); }
+  area(x, z, r, amt, type, src, o) { o = { from: { x, z }, kb: 1.6, ...o }; for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - x, e.z - z) < r + (e.type === 'boss' ? 1 : 0.3)) this.hitEnemy(e, amt, type, src, o); }
   shoot(kind, from, target, speed, hit, y = 1.3) { this.projs.push({ id: UID++, kind, x: from.x, z: from.z, y, sx: from.x, sz: from.z, target, tx: target.x, tz: target.z, speed, hit, p: 0 }); }
 
   // ---------- 大招 ----------
@@ -146,14 +149,14 @@ export class Sim {
     if (h.cls === 'paladin') {
       for (const a of this.heroes.values()) if (d2(a, h) < 6) a.shield = 6;
       if (d2(h, this.goddess) < 7) this.goddess.shield = 6;
-      for (const e of this.enemies) if (d2(e, h) < 5) { e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 0.8 : 2.4); e.broken = 6; this.hitEnemy(e, 45, 'holy', h, { ult: 1 }); }
+      for (const e of this.enemies) if (d2(e, h) < 5) { e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 0.8 : 2.4); e.broken = 6; this.hitEnemy(e, 45, 'holy', h, { ult: 1, kb: 13 }); }
     } else if (h.cls === 'mage') {
       const c = this.cluster(3.2, h, 16) || { x: h.x, z: h.z }; const p = { x: c.x, z: c.z };
-      this.emit('meteor', p); this.after(1.0, () => { this.emit('meteorHit', p); this.area(p.x, p.z, 3.4, 125, 'magic', h, { ult: 1 }); });
+      this.emit('meteor', p); this.after(1.0, () => { this.emit('meteorHit', p); this.area(p.x, p.z, 3.4, 125, 'magic', h, { ult: 1, kb: 12 }); });
     } else if (h.cls === 'ranger') {
       const c = this.cluster(4, h, 18, e => ENEMIES[e.type].flying || e.type === 'necro' ? 3 : 1) || { x: h.x, z: h.z }; const p = { x: c.x, z: c.z };
       this.emit('volley', p);
-      for (let i = 0; i < 6; i++) this.after(0.45 + i * 0.3, () => { for (const e of this.enemies) if (d2(e, p) < 4) e.slow = 2; this.area(p.x, p.z, 4, 24, 'pierce', h, { ult: 1 }); });
+      for (let i = 0; i < 6; i++) this.after(0.45 + i * 0.3, () => { for (const e of this.enemies) if (d2(e, p) < 4) e.slow = 2; this.area(p.x, p.z, 4, 24, 'pierce', h, { ult: 1, kb: 0.8 }); });
     } else {
       for (const a of this.heroes.values()) {
         if (a.dead && d2(a, h) < 99) { this.revive(a, 0.5); h.score += 60; } else this.heal(h, a, 130);
@@ -164,11 +167,11 @@ export class Sim {
   revive(a, frac) { a.dead = false; a.hp = a.max * frac; a.respawn = 0; a.stun = 0; this.emit('revive', { h: a }); }
   nova() {
     this.goddess.grace = 0; this.emit('nova');
-    this.after(0.5, () => { for (const e of this.enemies) { this.hitEnemy(e, 55, 'holy', null); e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 0.5 : 1.5); } for (const h of this.heroes.values()) this.heal(null, h, 80); });
+    this.after(0.5, () => { for (const e of this.enemies) { this.hitEnemy(e, 55, 'holy', null, { from: this.goddess, kb: 12 }); e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 0.5 : 1.5); } for (const h of this.heroes.values()) this.heal(null, h, 80); });
   }
   cluster(r, from, max, w = () => 1) {
     let best = null, bs = 0;
-    for (const e of this.enemies) { if (e.dead || d2(e, from) > max) continue; let s = 0; for (const o of this.enemies) if (!o.dead && d2(e, o) < r) s += w(o) * (ENEMIES[o.type].boss ? 4 : 1); s -= d2(e, from) * 0.04; if (s > bs) { bs = s; best = e; } }
+    for (const e of this.enemies) { if (e.dead || !e.out || d2(e, from) > max) continue; let s = 0; for (const o of this.enemies) if (!o.dead && d2(e, o) < r) s += w(o) * (ENEMIES[o.type].boss ? 4 : 1); s -= d2(e, from) * 0.04; if (s > bs) { bs = s; best = e; } }
     return best;
   }
 
@@ -223,7 +226,7 @@ export class Sim {
     }
     this.projs = this.projs.filter(p => !p.done);
   }
-  nearest(a, r, f) { let b = null, bd = r; for (const e of this.enemies) { if (e.dead || (f && !f(e))) continue; const d = d2(a, e); if (d < bd) { bd = d; b = e; } } return b; }
+  nearest(a, r, f) { let b = null, bd = r; for (const e of this.enemies) { if (e.dead || !e.out || (f && !f(e))) continue; const d = d2(a, e); if (d < bd) { bd = d; b = e; } } return b; }
   moveTo(u, x, z, speed, dt, stop = 0.15) {
     const dx = x - u.x, dz = z - u.z, d = Math.hypot(dx, dz); if (d <= stop) { u.moving = false; return true; }
     let vx = dx / d, vz = dz / d; const r = Math.hypot(u.x, u.z);
@@ -242,11 +245,11 @@ export class Sim {
     let gate = h.gate; if (!h.pinned && th[gate] < 1) { const m = Math.max(...th); if (m > 0) gate = th.indexOf(m); }
     const home = this.home(h, gate); let tgt = null;
     if (h.cls === 'paladin') {
-      tgt = this.nearest(this.goddess, 5.5, e => !ENEMIES[e.type].flying && d2(e, h) < 9) || this.nearest(h, 5.5, e => !ENEMIES[e.type].flying && d2(e, home) < 7);
+      tgt = this.nearest(this.goddess, 5.5, e => !ENEMIES[e.type].flying && d2(e, h) < 9) || this.nearest(h, 5.5, e => !ENEMIES[e.type].flying && d2(e, home) < 4.6);
     } else if (h.cls === 'mage') {
       const e = this.cluster(c.splash, h, c.range + 2); if (e) tgt = e;
     } else if (h.cls === 'ranger') {
-      let bs = -1e9; for (const e of this.enemies) { const d = d2(e, h); if (d > c.range + 1.5) continue; const k = ENEMIES[e.type];
+      let bs = -1e9; for (const e of this.enemies) { const d = d2(e, h); if (!e.out || d > c.range + 1.5) continue; const k = ENEMIES[e.type];
         const s = -d * 0.5 + (e.mark > 0 ? 4 : 0) + (k.flying ? 6 : 0) + (k.caster ? 6 : 0) + (e.type === 'rogue' ? 4 : 0) - (k.armor && e.broken <= 0 ? 4 : 0) - d2(e, this.goddess) * 0.3; if (s > bs) { bs = s; tgt = e; } }
     } else {
       let bs = 0.88; for (const a of this.heroes.values()) if (!a.dead && d2(a, h) < c.range + 2) { const f = a.hp / a.max - (a.cls === 'paladin' ? 0.05 : 0); if (f < bs) { bs = f; tgt = a; } }
@@ -265,7 +268,7 @@ export class Sim {
   }
   attack(h, tgt, c) {
     h.cd = c.cd * rnd(0.92, 1.08); this.emit('attack', { h, heal: !!tgt.hero || tgt.isGoddess });
-    if (h.cls === 'paladin') this.after(0.28, () => { if (!h.dead) { this.hitEnemy(tgt, c.dmg, 'phys', h); this.emit('slash', { x: tgt.x, z: tgt.z }); } });
+    if (h.cls === 'paladin') this.after(0.28, () => { if (!h.dead) { this.hitEnemy(tgt, c.dmg, 'phys', h); this.emit('slash', { x: tgt.x, z: tgt.z, h }); } });
     else if (h.cls === 'mage') this.after(0.3, () => this.shoot('arcane', h, tgt, 13, (t, x, z) => this.area(x, z, c.splash, c.dmg, 'magic', h)));
     else if (h.cls === 'ranger') this.after(0.22, () => this.shoot('arrow', h, tgt, 24, t => this.hitEnemy(t, c.dmg, 'pierce', h)));
     else if (tgt.hero || tgt.isGoddess) this.after(0.3, () => { this.heal(h, tgt, c.heal * (tgt.isGoddess ? 0.45 : 1)); });
@@ -274,9 +277,13 @@ export class Sim {
   stepEnemy(e, dt) {
     const c = ENEMIES[e.type]; e.flying = c.flying;
     e.mark -= dt; e.broken -= dt; e.slow -= dt;
+    if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.exp(-7 * dt); e.kx *= k; e.kz *= k; if (Math.abs(e.kx) + Math.abs(e.kz) < 0.05) e.kx = e.kz = 0; }
     if (e.wake > 0) { e.wake -= dt; return; }
     if (e.stun > 0) { e.stun -= dt; e.moving = false; return; }
     if (this.phase === 'over') { e.moving = false; return; }
+    if (!e.out) { // 传送门迷雾：走出来之前双方都无法攻击，保证战斗发生在场内
+      const g = GATES[e.lane], prog = g.len - (e.x * g.dx + e.z * g.dz); if (prog > (c.boss ? 3.4 : g.len > 14 ? 3.8 : 1.9)) e.out = true;
+      else { this.moveTo(e, 0, 0, Math.max(2.4, c.speed), dt); return; } }
     e.cd -= dt;
     if (c.boss) {
       if (this.doom) { e.moving = false; return; }

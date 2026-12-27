@@ -16,6 +16,14 @@ export class Hud {
     const d = el('div', sys ? 'sys' : me ? 'me' : ''); if (sys) d.textContent = text; else { const b = el('b', '', user); if (color) b.style.setProperty('--c', color); d.append(b, text); if (note) d.append(el('small', '', note)); }
     const f = $('feed'); f.append(d); while (f.children.length > 14) f.firstChild.remove();
   }
+  // 大招特写：真实玩家必播，模拟观众限频
+  cutin(h) {
+    const now = performance.now(), me = !h.bot; if (!me && now < (this.cutT || 0)) return; this.cutT = now + (me ? 1600 : 6500); const c = CLASSES[h.cls], r = $('cutin');
+    r.style.setProperty('--c', c.color); const p = el('div', 'pic'); p.style.backgroundImage = `url(${this.pics[h.cls]})`; const t = el('div', 'txt'); t.append(el('b', '', c.skill), el('span', '', h.user)); r.replaceChildren(p, t); r.classList.remove('show'); void r.offsetWidth; r.classList.add('show');
+  }
+  streak() { // 全队连斩
+    const now = performance.now(); this.kn = now - (this.kt || 0) < 2200 ? this.kn + 1 : 1; this.kt = now; if (this.kn < 8) return; const s = $('streak'); s.replaceChildren(el('b', '', this.kn), el('span', '', this.kn >= 40 ? '势不可挡' : this.kn >= 20 ? '大杀四方' : '连斩')); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
+  }
   banner(h, p) { const b = $('banner'); b.replaceChildren(el('h2', '', h), el('p', '', p)); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   handle(e) {
     switch (e.t) {
@@ -24,6 +32,7 @@ export class Hud {
       case 'doom': $('banner').classList.remove('show'); break;
       case 'rage': this.banner('亡者狂暴', '战斗拖得太久 敌人越来越强'); break;
       case 'nova': this.banner('女神降福', '圣光席卷战场'); break; case 'doomEnd': this.banner(e.ok ? '禁咒已打断!' : '禁咒降临…', e.ok ? '领主陷入眩晕 全力输出' : '女神与勇士遭受重创'); break;
+      case 'ult': this.cutin(e.h); break; case 'die': this.streak(); break;
       case 'join': if (!e.swapped) this.feed('', `${e.h.user} 化身${CLASSES[e.h.cls].name}`, { sys: 1 }); break;
       case 'over': this.result(e.won); break;
     }
@@ -40,6 +49,8 @@ export class Hud {
     $('waveNo').textContent = s.wave ? `${s.wave} / ${WAVES.length}` : '序章'; $('waveName').textContent = s.wave ? WAVES[s.wave - 1].title : '集结勇士';
     if (s.phase === 'wave') { $('clock').textContent = s.enemies.length + s.queue.length; $('clockLab').textContent = '剩余敌人'; } else { $('clock').textContent = Math.max(0, Math.ceil(s.timer)); $('clockLab').textContent = s.phase === 'prep' ? '秒后开战' : s.phase === 'break' ? '下一波' : '新的一局'; }
     if (this.again && s.phase === 'over') this.again.textContent = `再来一局（${Math.ceil(s.timer)}）`;
+    $('stage').classList.toggle('fight', s.phase === 'wave' && s.heroes.has(ME)); // 参战后职业卡收起，让出战场
+    if (k < 0.3 && s.phase === 'wave') { if (!this.warned) { this.warned = 1; this.banner('女神危急', '回防中央 发 666 祈求神恩'); } } else if (k > 0.45) this.warned = 0;
     const miss = [], me = s.heroes.get(ME); for (const c of CLASS_IDS) { const n = s.count(c), [r, e, b] = this.teamEls[c]; e.textContent = n; r.classList.toggle('none', !n); b.classList.toggle('mine', me?.cls === c); if (!n) miss.push(CLASSES[c].name); }
     this.tip.className = miss.length ? '' : 'on'; this.tip.textContent = miss.length ? (miss.length === 4 ? '等待勇士加入' : `缺少 ${miss.join('、')}`) : '神圣同盟 · 全队伤害 +15%';
     const b = s.enemies.find(e => ENEMIES[e.type].boss); $('boss').hidden = !b; if (b) { $('bossName').textContent = ENEMIES.boss.name; $('bossPct').textContent = `${Math.ceil(b.hp / b.max * 100)}%`; sx($('bossHp'), b.hp / b.max); }

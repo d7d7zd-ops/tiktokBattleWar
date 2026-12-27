@@ -51,7 +51,7 @@ async function boot() {
     for (const e of sim.events.splice(0)) { view.handle(e); hud.handle(e); if (e.t === 'doom') src.onDoom(); const s = e.t === 'impact' ? (e.kind === 'arrow' ? 'arrow' : e.kind === 'arcane' ? 'arcane' : 'holy') : e.t === 'over' ? (e.won ? 'win' : 'lose') : SND[e.t]; if (s) sfx.play(s); }
   };
   const loop = now => {
-    const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; step(dt); view.update(Math.min(0.05, dt * Math.min(speed, 1.5))); hud.update(); sfx.music(sim.phase === 'wave');
+    const raw = (now - last) / 1000, dt = Math.min(0.1, raw) * view.timeScale(raw); last = now; step(dt); view.update(Math.min(0.05, dt * Math.min(speed, 1.5))); hud.update(); sfx.music(sim.phase === 'wave');
     if (raw < 0.5) { count++; el += raw; if (el > 2.5) { const fps = count / el; count = el = 0; if (fps < 42 && view.scale > 0.55 && !q.has('hq')) { if (++slow > 1) { slow = 0; view.scale -= 0.15; view.resize(); } } else slow = 0; } } // 自适应分辨率
     if (!q.has('manual')) requestAnimationFrame(loop);
   };

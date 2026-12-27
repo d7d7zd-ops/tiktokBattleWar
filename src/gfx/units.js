@@ -69,7 +69,7 @@ function wraithGeometry() {
   return k.build();
 }
 
-const LOOK = { boss: ['#ff6a4a', 1.5], wraith: ['#8ff4ff', 1.6], necro: ['#c58bff', 0.9], rogue: ['#ff9ab0', 0.6] };
+const LOOK = { boss: ['#ff5a3a', 0.6], wraith: ['#8ff4ff', 1.6], necro: ['#c58bff', 0.9], rogue: ['#ff9ab0', 0.6] };
 export const SCALE = { paladin: 1.5, mage: 1.36, ranger: 1.36, priest: 1.36, minion: 1.14, warrior: 1.5, rogue: 1.24, necro: 1.4, wraith: 1.3, boss: 3.1 };
 const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
 
