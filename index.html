@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>女神守卫战</title>
+<meta name="claude:search" content="一款 three.js 弹幕互动塔防试玩版：观众发送 1-4 选择圣骑士、秘法师、游侠或圣祭司加入战场，在云海浮岛上守护中央的女神雕像，抵御八波亡灵。画面为黄昏紫金色调的西方奇幻风格。Danmaku chat-controlled goddess defense game, similar to Warcraft III custom defense maps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+SC:wght@500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap" media="print" onload="this.media='all'">
+</head>
+<body>
+<div id="stage">
+  <div class="hud">
+    <header>
+      <div class="wave"><b id="waveNo">序章</b><span id="waveName">集结勇士</span></div>
+      <div class="goddess">
+        <div class="line"><strong>女神 · 艾莉西亚</strong><span id="gNum"></span></div>
+        <div class="gbar"><i id="gLag"></i><i id="gHp"></i></div>
+        <div class="grace"><i id="gGrace"></i></div>
+      </div>
+      <div class="clock"><b id="clock"></b><span id="clockLab"></span></div>
+    </header>
+    <div id="boss" hidden><div class="line"><strong id="bossName"></strong><span id="bossPct"></span></div><div class="bbar"><i id="bossHp"></i></div></div>
+    <div id="team"></div>
+    <div id="rank"></div>
+    <div id="banner"></div>
+    <div id="doom" hidden><h2>灭世禁咒</h2><p>全员发送 <kbd>破</kbd> 打断施法</p><div class="dbar"><i id="doomT"></i></div><em id="doomN"></em></div>
+    <div id="feed" aria-live="off"></div>
+    <footer>
+      <div id="cards"></div>
+      <div id="cmds"></div>
+      <form id="form"><input id="msg" maxlength="30" autocomplete="off" placeholder="模拟弹幕：输入 1-4 加入战场" aria-label="弹幕"><button>发送</button></form>
+    </footer>
+    <div id="tools"></div>
+    <div id="result" hidden></div>
+  </div>
+  <div id="load"><h1>女神守卫战</h1><p>Aegis of the Goddess</p><div class="lbar"><i id="lp"></i></div><span id="lt">正在唤醒圣域…</span></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
